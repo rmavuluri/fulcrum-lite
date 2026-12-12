@@ -1,13 +1,9 @@
-# Connectors: MSK Connect and Kafka Connect
+# Connectors: MSK Connect
 
-Two kinds of connectors are common with MSK:
-
-- **MSK Connect**, the AWS-managed service. Read it with the AWS CLI (Tier 1).
-- **Self-managed Kafka Connect** (on EC2, ECS, EKS or elsewhere). Read it with `GET` requests to its
-  REST API, which needs network access to a Connect worker (Tier 2).
-
-Ask which one the user means if it isn't clear. A quick `aws kafkaconnect list-connectors` shows
-whether they have any MSK Connect connectors in the region.
+Read MSK Connect, the AWS-managed Kafka Connect service, with the AWS CLI. A quick
+`aws kafkaconnect list-connectors` shows whether the user has any connectors in the region.
+Self-managed Kafka Connect clusters (on EC2, ECS, EKS or elsewhere) aren't covered: say so, and
+suggest checking their consumer group lag in CloudWatch (see Insights below).
 
 ## MSK Connect (AWS CLI)
 
@@ -55,48 +51,19 @@ Summarize the errors (exception class, failing task, the main message). Don't re
 contents if a log line happens to include them. If logs go to S3 or Firehose, say where and that
 this plugin doesn't read them.
 
-## Self-managed Kafka Connect (REST API, GET only)
-
-Ask the user for the Connect REST URL (often `http://<worker-host>:8083`). Use only `curl` with
-`GET`, a timeout, and no request body:
-
-```
-curl -sS --max-time 15 <connect-url>/
-curl -sS --max-time 15 "<connect-url>/connectors?expand=status"
-curl -sS --max-time 15 <connect-url>/connectors/<name>/status
-curl -sS --max-time 15 <connect-url>/connectors/<name>/topics
-curl -sS --max-time 15 <connect-url>/connector-plugins
-```
-
-- `/` shows the Kafka Connect version and the Kafka cluster ID.
-- `?expand=status` gives every connector's state and every task's state, worker and, for failed
-  tasks, the `trace` (a Java stack trace). Summarize the trace: the exception and its message.
-- `/connectors/<name>/topics` lists the topics the connector has used (Kafka 2.5+).
-- Avoid `?expand=info`, `/config` and `/tasks`: they return full configuration, which often
-  contains secrets. If the user asks for configuration, fetch `/connectors/<name>/config` once and
-  mask secret values before showing anything.
-- Only Connect REST APIs that need no login are supported. If a request returns `401` or `403`,
-  say the API needs authentication, which this plugin doesn't handle, and stop. Don't look for
-  or ask for a password or token, and don't read credential files.
-- If `curl` times out or the connection is refused, the worker isn't reachable from this machine.
-  Say so and stop.
-
 ## Insights
 
-- **Failed first:** connectors or tasks in `FAILED`, then `PAUSED` or `UNASSIGNED`, then
-  connectors where only some tasks run.
+- **Failed first:** connectors in `FAILED`, then connectors stuck in `CREATING` or `UPDATING`,
+  then task errors in the metrics or logs.
 - **Common failure causes** to suggest from the error text: authentication or authorization to
   the source or sink, a missing topic with auto-create off, serialization errors (wrong converter
   or schema registry settings, often `DataException` or `SerializationException`), a missing
   plugin class, and network timeouts to the external system.
 - **Throughput and lag:** a sink connector is a consumer group, normally named
-  `connect-<connector-name>`. Check its lag with the consumer group commands in kafka-admin.md or
-  the CloudWatch lag metrics in aws-commands.md.
+  `connect-<connector-name>`. Check its lag with the CloudWatch lag metrics in aws-commands.md.
 - **Capacity:** MSK Connect at its maximum workers with high CPU or memory needs more capacity;
   `tasks.max` higher than the topic's partition count leaves sink tasks idle.
 
 ## Never run
 
 - `aws kafkaconnect` `create-*`, `update-*`, `delete-*` or any command that changes state.
-- `curl` with `-X POST`, `-X PUT`, `-X DELETE`, `-X PATCH`, `-d` or `--data`, or any request to
-  `/restart`, `/pause`, `/resume`, `/stop` or `/offsets` changes.

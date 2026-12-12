@@ -9,7 +9,7 @@
     {
       "name": "fulcrum-lite",
       "source": "./",
-      "description": "Read-only MSK clusters, brokers, topics, consumer groups and lag, MSK Connect and Kafka Connect connectors, and Glue schemas through the AWS CLI and optional Kafka admin tools.",
+      "description": "Read-only MSK clusters, brokers, topics, consumer group lag, MSK Connect connectors and Glue schemas through the AWS CLI.",
       "category": "cloud",
       "tags": [
         "kafka",
@@ -17,7 +17,7 @@
         "aws",
         "glue",
         "schema-registry",
-        "kafka-connect",
+        "msk-connect",
         "consumer-lag"
       ]
     }

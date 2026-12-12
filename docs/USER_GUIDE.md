@@ -1,15 +1,14 @@
 # Fulcrum Lite user guide
 
 Fulcrum Lite lets you ask Claude about your Amazon MSK (Kafka) clusters, consumer groups,
-connectors and AWS Glue Schema Registry in plain English. Claude answers by running read-only
-commands in your terminal, and you approve each one.
+MSK Connect connectors and AWS Glue Schema Registry in plain English. Claude answers by running
+read-only AWS CLI commands in your terminal, and you approve each one.
 
 - [Install](#install)
 - [Quick start](#quick-start)
-- [How it works: two tiers](#how-it-works-two-tiers)
-- [Set up Tier 1: AWS CLI](#set-up-tier-1-aws-cli)
-- [Set up Tier 2: Kafka tools (optional)](#set-up-tier-2-kafka-tools-optional)
-- [Set up connectors (optional)](#set-up-connectors-optional)
+- [How it works](#how-it-works)
+- [Set up the AWS CLI](#set-up-the-aws-cli)
+- [Set up MSK Connect logs (optional)](#set-up-msk-connect-logs-optional)
 - [What you can ask](#what-you-can-ask)
 - [Troubleshooting](#troubleshooting)
 - [IAM permissions explained](#iam-permissions-explained)
@@ -33,27 +32,27 @@ IDE). On Claude for web or mobile there's no local terminal, so it can't reach y
 1. Make sure the AWS CLI is signed in to the account with your cluster (`aws sts get-caller-identity`).
 2. In Claude Code, run `/fulcrum-lite:getting-started`, or ask *"What can Fulcrum Lite do?"*.
    Claude shows what you can ask and, if you agree, checks your setup: sign-in, region, clusters,
-   permissions, CloudWatch lag metrics, Glue, MSK Connect and (optionally) the Kafka tools. You get
+   permissions, CloudWatch lag metrics, Glue and MSK Connect. You get
    a table of what works and how to fix what doesn't.
 3. Ask a question, for example *"Is my Kafka cluster in us-east-1 healthy?"*. Tell Claude your
    region and profile once; it reuses them for the rest of the conversation.
 
-## How it works: two tiers
+## How it works
 
-| | Tier 1: AWS CLI | Tier 2: Kafka tools (optional) |
-|---|---|---|
-| Talks to | AWS APIs | Your Kafka brokers directly |
-| Works from | Anywhere with internet | A machine that can reach the brokers: inside the VPC, over VPN, or with public access |
-| You install | AWS CLI v2 | Java + Apache Kafka CLI tools (+ the MSK IAM auth jar for IAM) |
-| Consumer groups | Lag from CloudWatch, about once a minute | Live: members, client IDs, hosts, committed offsets and lag per partition |
-| Brokers | CPU, disk, partitions, leaders, connections from CloudWatch | Live configs, partition sizes on disk, leader balance |
-| Topics | Partitions, replication, configs (MSK topic APIs) | The same, live, on any cluster |
-| Connectors | MSK Connect | Self-managed Kafka Connect (REST API) |
+Claude runs read-only AWS CLI commands (`aws kafka`, `aws cloudwatch`, `aws glue`,
+`aws kafkaconnect`, `aws logs`) and reads the answers. It never connects to your brokers or any
+other server, so it works from anywhere the AWS CLI does.
 
-Claude uses Tier 1 by default. When a question needs Tier 2 it checks that the tools are installed
-and the brokers are reachable; if not, it answers with Tier 1 and tells you what Tier 2 would add.
+| Area | Where the data comes from |
+|---|---|
+| Clusters, brokers, configuration | MSK APIs |
+| Topics, partitions, replication, topic configs | MSK topic APIs |
+| Health, broker load, disk, throughput | CloudWatch `AWS/Kafka` metrics |
+| Consumer group lag | CloudWatch lag metrics, about once a minute |
+| Connectors | MSK Connect APIs, CloudWatch `AWS/KafkaConnect`, CloudWatch Logs |
+| Schemas | Glue Schema Registry APIs |
 
-## Set up Tier 1: AWS CLI
+## Set up the AWS CLI
 
 1. Install [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
 2. Sign in the usual way: a named profile, IAM Identity Center (`aws sso login --profile <name>`),
@@ -66,49 +65,10 @@ and the brokers are reachable; if not, it answers with Tier 1 and tells you what
 4. Optional, for richer broker and topic metrics: turn on enhanced monitoring
    (`PER_BROKER` or `PER_TOPIC_PER_BROKER`) on the cluster. This has a CloudWatch cost.
 
-## Set up Tier 2: Kafka tools (optional)
+## Set up MSK Connect logs (optional)
 
-1. Install Java 11 or newer (17 recommended).
-2. Get the Kafka CLI tools: download a 3.x release from
-   https://kafka.apache.org/downloads and unpack it, or `brew install kafka` on macOS. Downloads
-   name the tools `bin/kafka-topics.sh`; Homebrew names them `kafka-topics`.
-3. **IAM authentication only:** download `aws-msk-iam-auth-<version>-all.jar` from
-   https://github.com/aws/aws-msk-iam-auth/releases into Kafka's `libs/` folder (for Homebrew,
-   the `libexec/libs` folder inside the Kafka install).
-4. Create a client properties file, for example `~/kafka-client.properties`:
-
-   IAM:
-   ```
-   security.protocol=SASL_SSL
-   sasl.mechanism=AWS_MSK_IAM
-   sasl.jaas.config=software.amazon.msk.auth.iam.IAMLoginModule required awsProfileName="<profile>";
-   sasl.client.callback.handler.class=software.amazon.msk.auth.iam.IAMClientCallbackHandler
-   ```
-   (Leave out `awsProfileName="<profile>"` to use your default credentials.)
-
-   Unauthenticated access over TLS:
-   ```
-   security.protocol=SSL
-   ```
-
-   Tier 2 supports IAM and unauthenticated access only. SASL/SCRAM and mutual TLS need a password
-   or key stored on your machine, which this plugin doesn't use. On those clusters, Tier 1 still
-   answers most questions.
-5. Run Claude Code where it can reach the brokers: an EC2 instance (for example over SSM Session
-   Manager) or a container in the cluster's VPC, a peered network or VPN, or your laptop if public access is on.
-   The broker security group must allow your machine on the port for your auth method (IAM 9098,
-   TLS 9094, plaintext 9092; public access: IAM 9198, TLS 9194).
-6. Tell Claude where the tools and the properties file are, for example *"Kafka tools are in
-   ~/kafka/bin and my client config is ~/kafka-client.properties"*. Claude gets the bootstrap
-   servers from AWS.
-
-## Set up connectors (optional)
-
-- **MSK Connect:** nothing extra; Tier 1 permissions cover it. For error details, enable worker log
-  delivery to CloudWatch Logs on the connector.
-- **Self-managed Kafka Connect:** give Claude the REST URL, for example
-  `http://connect.internal:8083`, reachable from where Claude Code runs. Only REST APIs that need
-  no login are supported.
+Nothing extra is needed for connector state and metrics. For error details, enable worker log
+delivery to CloudWatch Logs on the connector.
 
 ## What you can ask
 
@@ -125,19 +85,16 @@ and the brokers are reachable; if not, it answers with Tier 1 and tells you what
 - "How many partitions does clickstream have?" · "What's the retention on orders?"
 - "Is the payments topic under-replicated?" · "Are any partitions offline?"
 - "Which topics have non-default settings?" · "Which topics have replication factor 1?"
-- "How big is the events topic, and on which brokers?" (Tier 2)
+- "How busy is the events topic?" (needs per-topic monitoring)
 
 ### Consumer groups
 - "Which consumer group is lagging?" · "Show lag for billing over the last hour"
 - "Is the billing group's lag growing?"
-- "Who is consuming payments, and which partitions does each member have?" (Tier 2)
-- "Which groups have lag but no active members?" (Tier 2)
-- "Why does this group keep rebalancing?" (Tier 2)
+- "Is the billing group stuck, or just slow?"
 
 ### Connectors
 - "Is my S3 sink connector running?" · "List my MSK Connect connectors"
 - "Why did the Debezium connector fail?" (state, error, recent error logs)
-- "Which Kafka Connect tasks are failed?" (self-managed)
 - "Is the sink connector keeping up?" (its consumer group lag)
 
 ### Glue Schema Registry
@@ -188,8 +145,7 @@ in with only the plugin's read-only policy. They're shortened; names are the tes
 >
 > `orders` received about 9,000 messages a minute, matching how fast lag grew. When producers
 > went quiet, lag stayed flat instead of falling. CloudWatch can't show group members, so check
-> them with `kafka-consumer-groups --describe --group orders-archiver --members --verbose`
-> (Tier 2).
+> that the consumers for these groups are running.
 
 ### "What changed in the orders-value schema? Is the compatibility mode safe?"
 
@@ -210,14 +166,6 @@ in with only the plugin's read-only policy. They're shortened; names are the tes
 > aws glue update-schema --schema-id RegistryName=fulcrum-lite-test,SchemaName=orders-value --compatibility FULL_ALL
 > ```
 
-### "Who is consuming orders?" without the Kafka tools
-
-> I found two consumer groups on `orders`: `orders-archiver` and `orders-billing`. I couldn't
-> tell which members hold which partitions, because the Kafka CLI tools aren't on this machine's
-> PATH. CloudWatch shows that a group exists, not who is in it. If Kafka is installed, tell me
-> the path to its `bin` directory and to your client properties file, and I'll run
-> `kafka-consumer-groups.sh --describe --group orders-billing --members --verbose`.
-
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -226,14 +174,10 @@ in with only the plugin's read-only policy. They're shortened; names are the tes
 | Expired token / unable to locate credentials | Sign in again, for example `aws sso login --profile <name>`. |
 | `AccessDenied` / not authorized to perform `<action>` | Your identity lacks that action. Attach the plugin's IAM policy, or add the named action. |
 | "No clusters" but you have one | Wrong region or account. Tell Claude the region, and check `aws sts get-caller-identity`. |
-| `list-topics` not supported | The MSK topic APIs don't support this cluster type or Kafka version. Use Tier 2 for topics; health and lag still work. |
-| No lag for a consumer group in CloudWatch | MSK publishes lag only for groups that commit offsets to Kafka, and with some delay. Groups that store offsets elsewhere won't appear. Use Tier 2 to see the group directly. |
+| `list-topics` not supported | The MSK topic APIs don't support this cluster type or Kafka version. Health and lag still work. |
+| No lag for a consumer group in CloudWatch | MSK publishes lag only for groups that commit offsets to Kafka, and with some delay. Groups that store offsets elsewhere won't appear. |
 | No per-topic throughput | Enable `PER_TOPIC_PER_BROKER` enhanced monitoring on the cluster. |
-| Kafka tool hangs, then times out | This machine can't reach the brokers. Check you're inside the VPC or on VPN, the security group allows your IP on the right port, and you're using the bootstrap string for your auth method. |
-| `SaslAuthenticationException` / authentication failed (IAM) | The `aws-msk-iam-auth` jar isn't in `libs/`, or your IAM identity lacks `kafka-cluster:Connect`. |
-| Cluster uses SASL/SCRAM or mutual TLS | Tier 2 doesn't support these, because they need a password or key from your machine. Tier 1 still works. |
-| `TopicAuthorizationException` / `GroupAuthorizationException` | IAM identity lacks `kafka-cluster:DescribeTopic` or `kafka-cluster:DescribeGroup`. |
-| Kafka Connect REST: connection refused / timeout | Wrong URL or port, or the worker isn't reachable from this machine. |
+| Topic API fails with an authorization error on an IAM cluster | Your identity lacks `kafka-cluster:Connect`, `DescribeTopic` or `DescribeTopicDynamicConfiguration`. |
 
 Running `/fulcrum-lite:getting-started` checks most of these for you.
 
@@ -246,8 +190,8 @@ is read-only. You only need the groups for the features you use.
 |---|---|---|
 | MSK | `kafka:ListClustersV2`, `DescribeClusterV2`, `ListNodes`, `GetBootstrapBrokers`, `ListClusterOperationsV2` | Clusters, brokers, endpoints, recent operations |
 | MSK configuration | `kafka:DescribeConfiguration`, `DescribeConfigurationRevision` | The cluster's broker configuration |
-| MSK topics | `kafka:ListTopics`, `DescribeTopic`, `DescribeTopicPartitions` | Topics, partitions, replication (Tier 1) |
-| Kafka data plane (IAM auth only) | `kafka-cluster:Connect`, `DescribeCluster`, `DescribeClusterDynamicConfiguration`, `DescribeTopic`, `DescribeTopicDynamicConfiguration`, `DescribeGroup` | The MSK topic APIs and Tier 2 tools on IAM-auth clusters |
+| MSK topics | `kafka:ListTopics`, `DescribeTopic`, `DescribeTopicPartitions` | Topics, partitions, replication |
+| Kafka data plane (IAM auth only) | `kafka-cluster:Connect`, `DescribeCluster`, `DescribeTopic`, `DescribeTopicDynamicConfiguration` | The MSK topic APIs on IAM-auth clusters |
 | MSK Connect | `kafkaconnect:List*` / `Describe*` for connectors, custom plugins and worker configurations | Connector state, capacity, plugins |
 | CloudWatch Logs | `logs:FilterLogEvents` | Recent MSK Connect error log lines |
 | Glue | `glue:ListRegistries`, `GetRegistry`, `ListSchemas`, `GetSchema`, `ListSchemaVersions`, `GetSchemaVersion`, `GetSchemaVersionsDiff`, `GetSchemaByDefinition`, `CheckSchemaVersionValidity`, `QuerySchemaVersionMetadata`, `GetTags` | Registries, schemas, versions, diffs, checks |
@@ -255,15 +199,14 @@ is read-only. You only need the groups for the features you use.
 
 ## Safety and privacy
 
-- **Read-only.** Claude runs only `list`, `describe` and `get` commands, Kafka tools in `--list` /
-  `--describe` mode, and `GET` requests to Kafka Connect. The skill blocks creating, altering or
+- **Read-only.** Claude runs only AWS CLI `list`, `describe` and `get` commands. The skill blocks creating, altering or
   deleting anything, resetting offsets, reassigning partitions, and restarting or pausing
   connectors, even if asked.
 - **You approve every command.** The plugin pre-approves nothing.
 - **No message contents.** It never consumes or produces Kafka records.
-- **No secrets.** It never reads `~/.aws`, never prints your Kafka properties file, and masks
-  secret-looking values in connector configurations.
-- **No backend.** Requests go only to your AWS account and your own brokers and Connect workers.
+- **No secrets.** It never reads `~/.aws`, and masks secret-looking values in connector
+  configurations.
+- **No backend.** Requests go only to your AWS account, through the AWS CLI.
   See [PRIVACY.md](../PRIVACY.md).
 
 ## FAQ
@@ -271,8 +214,8 @@ is read-only. You only need the groups for the features you use.
 **Does it change anything in my cluster?** No. Every command is read-only, and Claude Code shows
 you each one before it runs.
 
-**Do I need the Kafka tools?** No. Tier 1 answers most questions. Install the tools when you want
-consumer group members and per-partition lag, or live broker details.
+**Can it show consumer group members or self-managed Kafka Connect?** No. It uses only the AWS
+CLI, which reports lag per group and topic and covers MSK Connect.
 
 **Does it cost anything?** The plugin is free. Its AWS API calls are small; CloudWatch metric
 reads are billed per request beyond the CloudWatch free tier, which normal use rarely exceeds.

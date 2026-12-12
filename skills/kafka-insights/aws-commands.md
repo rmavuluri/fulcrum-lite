@@ -1,4 +1,4 @@
-# Tier 1: read-only AWS CLI commands for MSK
+# Read-only AWS CLI commands for MSK
 
 Every command here only reads. Add `--region <region>` (and `--profile <name>` if the user gave
 one) and `--output json --no-cli-pager` to each. Placeholders are in `<angle brackets>`. Glue
@@ -38,8 +38,7 @@ aws kafka get-bootstrap-brokers --cluster-arn <cluster-arn>
 `get-bootstrap-brokers` returns one string per auth method: `BootstrapBrokerStringSaslIam`
 (port 9098), `BootstrapBrokerStringSaslScram` (9096), `BootstrapBrokerStringTls` (9094),
 `BootstrapBrokerString` (plaintext, 9092), and `...Public...` variants (91xx) if public access is
-on. Tier 2 uses the IAM string, or the TLS or plaintext string for unauthenticated access. SCRAM
-and mutual TLS aren't supported in Tier 2.
+on. Show them as connection details only; this plugin never connects to the brokers.
 
 ### Broker configuration (the cluster's MSK configuration)
 
@@ -89,8 +88,8 @@ aws cloudwatch get-metric-statistics --namespace AWS/Kafka --metric-name SumOffs
 
 Use `MaxOffsetLag` (worst partition, messages) or `EstimatedMaxTimeLag` (seconds) the same way.
 If `list-metrics` returns nothing, either no consumer group has committed offsets recently, or
-the cluster isn't reporting lag. Say so instead of guessing. For members, hosts and lag per
-partition, use Tier 2.
+the cluster isn't reporting lag. Say so instead of guessing. CloudWatch has no group members,
+hosts or per-partition lag; say so if asked.
 
 ## Health, broker and throughput metrics (CloudWatch)
 
@@ -136,8 +135,8 @@ For a trend, use `--period 300` over the last 24 hours, or `--period 3600` over 
   two apart, compare how fast lag grows with the topic's incoming message rate
   (`MessagesInPerSec` for that topic, per minute). If lag grows at roughly the full incoming rate,
   the group isn't consuming at all (stuck, or no members). If it grows more slowly, the group is
-  consuming, just too slowly: the difference is its consume rate. CloudWatch can't show members;
-  confirm with Tier 2 (`--describe --group <g> --members`) when it's available.
+  consuming, just too slowly: the difference is its consume rate. CloudWatch can't show members,
+  so suggest the user check the group's consumers (their app logs or deployment) to confirm.
 - **Groups that move together:** if several groups on one topic jump at the same minute, look at
   the topic's incoming rate first. A burst from producers explains it better than every consumer
   failing at once.

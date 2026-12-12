@@ -89,7 +89,7 @@ checks are the least certain.
 
 ## Topics without schemas (and schemas without topics)
 
-1. Get the topic list (`aws kafka list-topics` or `kafka-topics --list`), excluding internal
+1. Get the topic list (`aws kafka list-topics`), excluding internal
    topics (names starting with `__`, and Connect or Streams internals such as `connect-configs`,
    `connect-offsets`, `connect-status` or `*-changelog` / `*-repartition`).
 2. Get the schema names (`aws glue list-schemas`, for one registry or all).
