@@ -39,22 +39,10 @@ Then read values with `get-metric-statistics` (same form as in aws-commands.md, 
 CPU and memory use, worker count, and record rates (source poll rate, sink send rate). Use the
 metric names `list-metrics` returns rather than guessing.
 
-### Error logs
-
-If `logDelivery.workerLogDelivery.cloudWatchLogs` is enabled, read only recent error lines:
-
-```
-aws logs filter-log-events --log-group-name <log-group> --start-time <epoch-millis> --filter-pattern ERROR --max-items 20 --query "events[].message"
-```
-
-Summarize the errors (exception class, failing task, the main message). Don't repeat record
-contents if a log line happens to include them. If logs go to S3 or Firehose, say where and that
-this plugin doesn't read them.
-
 ## Insights
 
 - **Failed first:** connectors in `FAILED`, then connectors stuck in `CREATING` or `UPDATING`,
-  then task errors in the metrics or logs.
+  then task errors in the metrics.
 - **Common failure causes** to suggest from the error text: authentication or authorization to
   the source or sink, a missing topic with auto-create off, serialization errors (wrong converter
   or schema registry settings, often `DataException` or `SerializationException`), a missing

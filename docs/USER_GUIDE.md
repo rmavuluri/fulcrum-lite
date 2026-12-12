@@ -8,7 +8,6 @@ read-only AWS CLI commands in your terminal, and you approve each one.
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
 - [Set up the AWS CLI](#set-up-the-aws-cli)
-- [Set up MSK Connect logs (optional)](#set-up-msk-connect-logs-optional)
 - [What you can ask](#what-you-can-ask)
 - [Troubleshooting](#troubleshooting)
 - [IAM permissions explained](#iam-permissions-explained)
@@ -40,7 +39,7 @@ IDE). On Claude for web or mobile there's no local terminal, so it can't reach y
 ## How it works
 
 Claude runs read-only AWS CLI commands (`aws kafka`, `aws cloudwatch`, `aws glue`,
-`aws kafkaconnect`, `aws logs`) and reads the answers. It never connects to your brokers or any
+`aws kafkaconnect`) and reads the answers. It never connects to your brokers or any
 other server, so it works from anywhere the AWS CLI does.
 
 | Area | Where the data comes from |
@@ -49,7 +48,7 @@ other server, so it works from anywhere the AWS CLI does.
 | Topics, partitions, replication, topic configs | MSK topic APIs |
 | Health, broker load, disk, throughput | CloudWatch `AWS/Kafka` metrics |
 | Consumer group lag | CloudWatch lag metrics, about once a minute |
-| Connectors | MSK Connect APIs, CloudWatch `AWS/KafkaConnect`, CloudWatch Logs |
+| Connectors | MSK Connect APIs, CloudWatch `AWS/KafkaConnect` |
 | Schemas | Glue Schema Registry APIs |
 
 ## Set up the AWS CLI
@@ -64,11 +63,6 @@ other server, so it works from anywhere the AWS CLI does.
    registries and connectors.
 4. Optional, for richer broker and topic metrics: turn on enhanced monitoring
    (`PER_BROKER` or `PER_TOPIC_PER_BROKER`) on the cluster. This has a CloudWatch cost.
-
-## Set up MSK Connect logs (optional)
-
-Nothing extra is needed for connector state and metrics. For error details, enable worker log
-delivery to CloudWatch Logs on the connector.
 
 ## What you can ask
 
@@ -94,13 +88,13 @@ delivery to CloudWatch Logs on the connector.
 
 ### Connectors
 - "Is my S3 sink connector running?" · "List my MSK Connect connectors"
-- "Why did the Debezium connector fail?" (state, error, recent error logs)
+- "Why did the Debezium connector fail?" (state and the reason AWS gives)
 - "Is the sink connector keeping up?" (its consumer group lag)
 
 ### Glue Schema Registry
 - "What schemas are in the payments registry?" · "What's the compatibility mode of OrderCreated?"
 - "What changed in OrderCreated between v3 and v4?"
-- "Would the schema in ./order-v5.avsc break consumers?"
+- "Would this new schema break consumers?" (paste the schema in your message)
 - "Which topics have no schema? Which schemas have no topic?"
 - "Which schemas use compatibility NONE?"
 
@@ -193,8 +187,7 @@ is read-only. You only need the groups for the features you use.
 | MSK topics | `kafka:ListTopics`, `DescribeTopic`, `DescribeTopicPartitions` | Topics, partitions, replication |
 | Kafka data plane (IAM auth only) | `kafka-cluster:Connect`, `DescribeCluster`, `DescribeTopic`, `DescribeTopicDynamicConfiguration` | The MSK topic APIs on IAM-auth clusters |
 | MSK Connect | `kafkaconnect:List*` / `Describe*` for connectors, custom plugins and worker configurations | Connector state, capacity, plugins |
-| CloudWatch Logs | `logs:FilterLogEvents` | Recent MSK Connect error log lines |
-| Glue | `glue:ListRegistries`, `GetRegistry`, `ListSchemas`, `GetSchema`, `ListSchemaVersions`, `GetSchemaVersion`, `GetSchemaVersionsDiff`, `GetSchemaByDefinition`, `CheckSchemaVersionValidity`, `QuerySchemaVersionMetadata`, `GetTags` | Registries, schemas, versions, diffs, checks |
+| Glue | `glue:ListRegistries`, `GetRegistry`, `ListSchemas`, `GetSchema`, `ListSchemaVersions`, `GetSchemaVersion`, `GetSchemaVersionsDiff`, `QuerySchemaVersionMetadata`, `GetTags` | Registries, schemas, versions, diffs |
 | CloudWatch | `cloudwatch:ListMetrics`, `GetMetricStatistics`, `GetMetricData` | Health, broker, lag and connector metrics |
 
 ## Safety and privacy

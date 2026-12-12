@@ -39,20 +39,11 @@ aws glue query-schema-version-metadata --schema-id RegistryName=<registry>,Schem
 
 ## Check a proposed schema (read-only)
 
-When the user has a new schema in a local file:
-
-```
-aws glue check-schema-version-validity --data-format <AVRO|JSON|PROTOBUF> --schema-definition file://<path>
-aws glue get-schema-by-definition --schema-id RegistryName=<registry>,SchemaName=<schema> --schema-definition file://<path>
-```
-
-- `check-schema-version-validity` checks only that the definition parses. It doesn't check
-  compatibility.
-- `get-schema-by-definition` tells whether this exact definition is already registered, and which
-  version it is. "Not found" is a normal answer.
-- Then check compatibility yourself with the rules below, against the latest version (or every
-  version for the `_ALL` modes). Glue makes the final decision only when the version is
-  registered, which this plugin never does, so present the result as advice.
+When the user gives a new schema in the conversation, compare it yourself with the latest
+registered version (from `get-schema-version ... LatestVersion=true`), or with every version for
+the `_ALL` modes, using the rules below. Don't send the new schema to AWS. Glue makes the final
+decision only when a version is registered, which this plugin never does, so present the result
+as advice.
 
 ## Compatibility rules
 

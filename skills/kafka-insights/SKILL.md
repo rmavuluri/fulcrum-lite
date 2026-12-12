@@ -7,7 +7,7 @@ when_to_use: 'Examples: "is my Kafka cluster healthy?", "how many partitions doe
 # Kafka insights
 
 Answer questions about MSK, MSK Connect and the Glue Schema Registry by running **read-only AWS
-CLI commands** (`aws kafka`, `aws cloudwatch`, `aws glue`, `aws kafkaconnect`, `aws logs`) in the
+CLI commands** (`aws kafka`, `aws cloudwatch`, `aws glue`, `aws kafkaconnect`) in the
 user's terminal. The user approves every command. The commands are in the reference files:
 [aws-commands.md](aws-commands.md) (clusters, brokers, topics, health, lag),
 [connect.md](connect.md) (MSK Connect) and [glue.md](glue.md) (schemas).
@@ -33,8 +33,8 @@ plugin can do or wants to check their setup, use the `getting-started` skill ins
 6. **Few, scoped commands.** Run the smallest set that answers the question. Prefer one topic or
    one group over every topic on large clusters; trim output with `--query`.
 7. **One plain command per call.** Don't chain commands with `;` or `&&`, and don't use `for`
-   loops, subshells or shell variables. Each command should be easy to read and approve, and
-   should match a user's allowlist such as `Bash(aws glue get-*)`. Run independent commands as
+   loops, subshells or shell variables. Each command should be easy to read and approve. Run
+   independent commands as
    separate calls in parallel. A single pipe into `base64 --decode` or `grep` is fine.
 
 ## Pick the command for the question
@@ -51,7 +51,7 @@ plugin can do or wants to check their setup, use the `getting-started` skill ins
 | Topic throughput | CloudWatch per-topic bytes and messages in |
 | Which consumer groups exist? | CloudWatch `list-metrics` for `SumOffsetLag` |
 | Which consumer group is lagging? Is it growing? | CloudWatch `SumOffsetLag` / `MaxOffsetLag` / `EstimatedMaxTimeLag` |
-| Is my connector running? Why did it fail? | `kafkaconnect list-connectors`, `describe-connector`, CloudWatch `AWS/KafkaConnect`, error logs |
+| Is my connector running? Why did it fail? | `kafkaconnect list-connectors`, `describe-connector`, CloudWatch `AWS/KafkaConnect` |
 | Registries, schemas, versions, compatibility, diffs | see glue.md |
 | Would this new schema break consumers? | `glue get-schema` + latest version, then the rules in glue.md |
 | Which topics have no schema (and the reverse)? | topic list + `glue list-schemas`, matching rules in glue.md |

@@ -43,14 +43,6 @@
       "Resource": "*"
     },
     {
-      "Sid": "MskConnectErrorLogsRead",
-      "Effect": "Allow",
-      "Action": [
-        "logs:FilterLogEvents"
-      ],
-      "Resource": "*"
-    },
-    {
       "Sid": "GlueSchemaRegistryReadOnly",
       "Effect": "Allow",
       "Action": [
@@ -61,8 +53,6 @@
         "glue:ListSchemaVersions",
         "glue:GetSchemaVersion",
         "glue:GetSchemaVersionsDiff",
-        "glue:GetSchemaByDefinition",
-        "glue:CheckSchemaVersionValidity",
         "glue:QuerySchemaVersionMetadata",
         "glue:GetTags"
       ],

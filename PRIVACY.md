@@ -15,12 +15,12 @@ the AWS account your AWS CLI is signed in to. It can read:
   recent operations.
 - Topic metadata: names, partitions, replicas, in-sync replicas and topic configuration.
 - Consumer group names and lag, as reported by CloudWatch.
-- MSK Connect connector status: state, capacity, error messages and recent error log lines.
+- MSK Connect connector status: state, capacity and error messages.
   Secret-looking configuration values are masked.
 - CloudWatch metrics for the cluster and connectors: lag, partition health, CPU, memory, disk and
   throughput.
 - Glue Schema Registry registries, schema names, versions, definitions, metadata, tags and
-  compatibility, and schema files you point it to on your machine.
+  compatibility.
 
 It never reads Kafka message contents, and it does not collect names, email addresses or other
 personal data.

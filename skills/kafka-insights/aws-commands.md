@@ -35,10 +35,8 @@ aws kafka list-nodes --cluster-arn <cluster-arn> --query "NodeInfoList[].{Id:Bro
 aws kafka get-bootstrap-brokers --cluster-arn <cluster-arn>
 ```
 
-`get-bootstrap-brokers` returns one string per auth method: `BootstrapBrokerStringSaslIam`
-(port 9098), `BootstrapBrokerStringSaslScram` (9096), `BootstrapBrokerStringTls` (9094),
-`BootstrapBrokerString` (plaintext, 9092), and `...Public...` variants (91xx) if public access is
-on. Show them as connection details only; this plugin never connects to the brokers.
+`get-bootstrap-brokers` lists the cluster's broker endpoints. Show them as information only;
+this plugin never connects to the brokers.
 
 ### Broker configuration (the cluster's MSK configuration)
 

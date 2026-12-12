@@ -60,7 +60,7 @@ right now. Common results:
 |---|---|
 | `aws` not found | Install AWS CLI v2: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html |
 | `get-caller-identity` fails (expired token, no credentials) | Sign in first, for example `aws sso login --profile <name>` (the user runs it) |
-| `AccessDenied` on any command | The identity is missing that action. Name the action from the error and point to `iam/fulcrum-lite-readonly-policy.json` in the plugin (also at https://github.com/rmavuluri/fulcrum-lite/blob/main/iam/fulcrum-lite-readonly-policy.json) |
+| `AccessDenied` on any command | The identity is missing that action. Name the action from the error and point to `iam/fulcrum-lite-readonly-policy.json` in the plugin |
 | No clusters | Wrong region or account. Ask which region the cluster is in and check there |
 | `list-topics` unsupported for the cluster | The MSK topic APIs don't support this cluster type or Kafka version. Health and lag still work through CloudWatch |
 | No `SumOffsetLag` metrics | No consumer group has committed offsets recently, or the cluster doesn't report lag yet |

@@ -19,7 +19,7 @@ You ask a question  →  Claude picks read-only AWS CLI commands  →  you appro
 ```
 
 - Everything goes through the **AWS CLI** you already have: `aws kafka`, `aws cloudwatch`,
-  `aws kafkaconnect`, `aws logs` and `aws glue`.
+  `aws kafkaconnect` and `aws glue`.
 - It never connects to your Kafka brokers or any other server, so it works from any machine where
   the AWS CLI works. You don't need VPN or VPC access.
 - It only reads. It never creates, changes or deletes anything.
@@ -101,9 +101,7 @@ Claude reuses them for the rest of the conversation. If you have more than one c
 registry, it asks which one you mean.
 
 **Approve each command.** Claude Code shows every command before it runs. They're all `list`,
-`describe` or `get` commands. If you get tired of approving the same ones, you can allow them in
-your Claude Code permission settings, for example `Bash(aws kafka list-*)` or
-`Bash(aws glue get-*)`. The plugin itself pre-approves nothing.
+`describe` or `get` commands. The plugin pre-approves nothing.
 
 **Read the answer.** Claude leads with the direct answer, then a short table with the evidence,
 the cluster or registry it came from, and when the data was fetched. It calls out the worst
@@ -211,18 +209,15 @@ aws cloudwatch get-metric-statistics --namespace AWS/Kafka --metric-name Message
 
 > Is my s3-sink connector running? If not, why did it fail?
 
-**2. Approve the commands.** Claude finds the connector, reads its state and, if worker logs go
-to CloudWatch Logs, the recent error lines:
+**2. Approve the commands.** Claude finds the connector and reads its state and failure reason:
 
 ```
 aws kafkaconnect list-connectors --connector-name-prefix s3-sink --query "connectors[].{Name:connectorName,State:connectorState,Arn:connectorArn,Created:creationTime}"
 aws kafkaconnect describe-connector --connector-arn <connector-arn>
-aws logs filter-log-events --log-group-name <log-group> --start-time <epoch-millis> --filter-pattern ERROR --max-items 20 --query "events[].message"
 ```
 
-**3. Read the answer.** You get the state (for example `FAILED`), the reason AWS gives, a summary
-of the error (the exception and its message, not the raw stack trace) and the likely cause, such
-as missing S3 permissions or a wrong converter. Secret-looking settings are masked.
+**3. Read the answer.** You get the state (for example `FAILED`), the reason AWS gives, and the
+likely cause, such as missing S3 permissions or a wrong converter. Secret-looking settings are masked.
 
 **4. Follow up:**
 
@@ -232,17 +227,17 @@ as missing S3 permissions or a wrong converter. Secret-looking settings are mask
 
 ### Example 5: Before you deploy a schema change
 
-**1. Ask, pointing at the new schema file on your machine:**
+**1. Ask, and paste the new schema into your message:**
 
-> Would ./schemas/order-created-v5.avsc break consumers of OrderCreated in the payments registry?
+> Would this new version of OrderCreated in the payments registry break consumers?
+> *(paste the new schema here)*
 
-**2. Approve the commands.** Claude reads the schema's compatibility mode and latest version, and
-asks Glue whether the new file is valid. Nothing is registered:
+**2. Approve the commands.** Claude reads the schema's compatibility mode and its latest version.
+Your new schema isn't sent anywhere, and nothing is registered:
 
 ```
 aws glue get-schema --schema-id RegistryName=payments,SchemaName=OrderCreated
 aws glue get-schema-version --schema-id RegistryName=payments,SchemaName=OrderCreated --schema-version-number LatestVersion=true
-aws glue check-schema-version-validity --data-format AVRO --schema-definition file://schemas/order-created-v5.avsc
 ```
 
 **3. Read the answer.** Claude compares the new schema with the latest version under the
@@ -286,10 +281,6 @@ and Claude says how it matched names, for example `orders` to `orders-value`.
   insights built into the skill.
 - **Run `/fulcrum-lite:getting-started` when something fails.** It finds missing permissions,
   the wrong region or an expired sign-in.
-- **Allow the commands you approve often.** Adding rules such as `Bash(aws kafka list-*)`,
-  `Bash(aws kafka describe-*)`, `Bash(aws cloudwatch get-*)` and `Bash(aws glue get-*)` to your
-  Claude Code permission settings saves clicks. They're all read-only, but it's your choice; the
-  plugin pre-approves nothing.
 - **One account and region per conversation.** If you switch, say so clearly ("now use
   eu-west-1 with the prod profile").
 
@@ -301,7 +292,7 @@ and Claude says how it matched names, for example `orders` to `orders-value`.
 | Topics | "How many partitions does clickstream have?" · "Is the orders topic under-replicated?" · "What's the retention on orders?" · "Which topics have non-default settings?" · "How busy is the payments topic?" |
 | Consumer groups | "Which consumer group is lagging?" · "Is the billing group's lag growing?" · "Is billing stuck or just slow?" · "Show lag for billing over the last hour" |
 | MSK Connect | "List my connectors" · "Is my S3 sink connector running?" · "Why did the Debezium connector fail?" · "Is the sink connector keeping up?" |
-| Glue Schema Registry | "What schemas are in the payments registry?" · "What changed in OrderCreated between v3 and v4?" · "Would the schema in ./order-v5.avsc break consumers?" · "Which topics have no schema?" · "Which schemas use compatibility NONE?" |
+| Glue Schema Registry | "What schemas are in the payments registry?" · "What changed in OrderCreated between v3 and v4?" · "Would this new schema break consumers?" (paste it) · "Which topics have no schema?" · "Which schemas use compatibility NONE?" |
 
 The [user guide](docs/USER_GUIDE.md) has more questions and real sample answers.
 
@@ -350,11 +341,13 @@ Running `/fulcrum-lite:getting-started` finds most of these for you. More in the
 - **No secrets, no messages.** It never reads files under `~/.aws`, never reads Kafka messages, and
   masks secret-looking values in connector configurations.
 
-## Version 0.2.3
+## Version 0.2.4
 
-0.2.3 uses only the AWS CLI. Next to 0.1.0 it adds the `getting-started` skill, the user guide,
-MSK Connect, MSK configuration revisions, per-broker metrics, more Glue reads, and insights such as
-telling a stuck consumer group from a slow one. See [CHANGELOG.md](CHANGELOG.md).
+0.2.4 uses only the AWS CLI. Everything 0.1.0 does works the same way. It adds the
+`getting-started` skill, the user guide, MSK Connect, MSK configuration revisions, per-broker
+metrics, more Glue reads, and insights such as telling a stuck consumer group from a slow one. If
+you set up the IAM policy for 0.1.0, add the new actions from the updated policy to use the new
+features. See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
